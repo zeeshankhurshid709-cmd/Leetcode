@@ -1,0 +1,126 @@
+#include <stdlib.h>
+
+typedef struct {
+    int to;
+    int next;
+    double prob;
+} Edge;
+
+typedef struct {
+    int node;
+    double prob;
+} HeapNode;
+
+void push(HeapNode heap[], int *size, int node, double prob) {
+    int i = ++(*size);
+
+    while (i > 1 && heap[i / 2].prob < prob) {
+        heap[i] = heap[i / 2];
+        i /= 2;
+    }
+
+    heap[i].node = node;
+    heap[i].prob = prob;
+}
+
+HeapNode pop(HeapNode heap[], int *size) {
+    HeapNode result = heap[1];
+    HeapNode last = heap[(*size)--];
+
+    int i = 1, child;
+
+    while (i * 2 <= *size) {
+        child = i * 2;
+
+        if (child + 1 <= *size &&
+            heap[child + 1].prob > heap[child].prob)
+            child++;
+
+        if (last.prob >= heap[child].prob)
+            break;
+
+        heap[i] = heap[child];
+        i = child;
+    }
+
+    heap[i] = last;
+    return result;
+}
+
+double maxProbability(
+    int n,
+    int** edges,
+    int edgesSize,
+    int* edgesColSize,
+    double* succProb,
+    int succProbSize,
+    int start,
+    int end
+) {
+    int *head = malloc(n * sizeof(int));
+    Edge *graph = malloc(2 * edgesSize * sizeof(Edge));
+
+    double *dist = calloc(n, sizeof(double));
+
+    HeapNode *heap = malloc(
+        (2 * edgesSize + n + 10) * sizeof(HeapNode)
+    );
+
+    for (int i = 0; i < n; i++)
+        head[i] = -1;
+
+    int count = 0;
+
+    for (int i = 0; i < edgesSize; i++) {
+        int u = edges[i][0];
+        int v = edges[i][1];
+
+        graph[count].to = v;
+        graph[count].prob = succProb[i];
+        graph[count].next = head[u];
+        head[u] = count++;
+
+        graph[count].to = u;
+        graph[count].prob = succProb[i];
+        graph[count].next = head[v];
+        head[v] = count++;
+    }
+
+    int heapSize = 0;
+
+    dist[start] = 1.0;
+    push(heap, &heapSize, start, 1.0);
+
+    while (heapSize > 0) {
+        HeapNode current = pop(heap, &heapSize);
+
+        int u = current.node;
+        double p = current.prob;
+
+        if (u == end)
+            break;
+
+        if (p < dist[u])
+            continue;
+
+        for (int i = head[u]; i != -1; i = graph[i].next) {
+            int v = graph[i].to;
+
+            double newProb = p * graph[i].prob;
+
+            if (newProb > dist[v]) {
+                dist[v] = newProb;
+                push(heap, &heapSize, v, newProb);
+            }
+        }
+    }
+
+    double answer = dist[end];
+
+    free(head);
+    free(graph);
+    free(dist);
+    free(heap);
+
+    return answer;
+}
